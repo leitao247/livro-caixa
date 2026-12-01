@@ -73,6 +73,11 @@ summary{cursor:pointer;color:var(--brand);font-size:16px;padding:6px 0}
 .danger{background:none;color:var(--out);border:1.5px solid #ecc9c6!important;flex:0 0 auto!important;padding:15px 18px!important}
 .choice{display:block;width:100%;text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:16px;margin-bottom:10px}
 .choice:hover{border-color:var(--brand)}
+.choice.sel{border-color:var(--brand);background:#f1f7f7;box-shadow:0 0 0 2px var(--brand) inset}
+.choice.sel b::before{content:"✓ ";color:var(--brand)}
+.steps{margin:4px 0 0;padding-left:22px;font-size:17px}
+.steps li{margin:8px 0}
+.mailbtn{background:#c5221f!important}
 .choice b{display:block;font-size:18px}
 .choice span{color:var(--muted);font-size:15px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(120px);background:var(--ink);color:#fff;padding:14px 20px;border-radius:12px;transition:transform .25s;z-index:20;font-size:16px;max-width:90vw}
@@ -165,7 +170,7 @@ summary{cursor:pointer;color:var(--brand);font-size:16px;padding:6px 0}
   <div class="list" id="list"></div>
   </div>
 
-  <button class="export" id="btnExport">⬇ Baixar planilha para o contador</button>
+  <button class="export" id="btnExport">📤 Planilha para o contador (baixar ou enviar)</button>
 </div>
 
 <!-- Lançamento -->
@@ -206,10 +211,33 @@ summary{cursor:pointer;color:var(--brand);font-size:16px;padding:6px 0}
 <!-- Exportar -->
 <div class="back" id="mExport">
   <div class="sheet">
-    <h3>Baixar planilha</h3>
-    <button class="choice" id="xMes"><b id="xMesT"></b><span>Uma planilha só com este mês</span></button>
+    <h3>Planilha para o contador</h3>
+    <button class="choice sel" id="xMes"><b id="xMesT"></b><span>Uma planilha só com este mês</span></button>
     <button class="choice" id="xAno"><b id="xAnoT"></b><span>Uma aba para cada mês, como o livro caixa completo. Também serve de cópia de segurança.</span></button>
-    <div class="btns"><button class="secondary" id="xCancel">Fechar</button></div>
+    <div class="btns" style="flex-wrap:wrap">
+      <button class="primary mailbtn" id="xEmail" style="flex-basis:100%">✉ Enviar por e-mail (Gmail)</button>
+      <button class="secondary" id="xCancel">Fechar</button>
+      <button class="secondary" id="xBaixar">⬇ Só baixar</button>
+    </div>
+  </div>
+</div>
+
+<!-- E-mail -->
+<div class="back" id="mMail">
+  <div class="sheet">
+    <h3>Enviar por e-mail</h3>
+    <label for="mTo">E-mail do contador</label>
+    <input type="text" id="mTo" inputmode="email" placeholder="contador@exemplo.com.br">
+    <div class="hint">Fica guardado para as próximas vezes.</div>
+    <div id="mPassos" style="margin-top:18px">
+      <b>O que vai acontecer:</b>
+      <ol class="steps">
+        <li>A planilha é baixada para a pasta <b>Downloads</b>.</li>
+        <li>O Gmail abre com o e-mail já escrito.</li>
+        <li>No Gmail, clique no <b>clipe 📎</b> (embaixo, ao lado de “Enviar”), escolha o arquivo <b id="mFile"></b> e clique em <b>Enviar</b>.</li>
+      </ol>
+    </div>
+    <div class="btns"><button class="secondary" id="mCancel">Cancelar</button><button class="primary mailbtn" id="mGo">Abrir o Gmail</button></div>
   </div>
 </div>
 
@@ -221,6 +249,8 @@ summary{cursor:pointer;color:var(--brand);font-size:16px;padding:6px 0}
     <input type="text" id="sEmpresa" placeholder="Ex.: Dra. Maria Silva - Odontologia">
     <label for="sDoc">CNPJ ou CPF</label>
     <input type="text" id="sDoc">
+    <label for="sEmail">E-mail do contador</label>
+    <input type="text" id="sEmail" inputmode="email" placeholder="contador@exemplo.com.br">
     <label for="sSaldo">Saldo inicial do caixa</label>
     <input type="text" inputmode="numeric" class="money" id="sSaldo" placeholder="R$ 0,00">
     <div class="hint">Quanto havia em caixa antes do primeiro lançamento. Se o caixa começou negativo, use o botão abaixo.</div>
@@ -472,14 +502,14 @@ $('eDel').onclick=()=>{
 
 /* ---------- ajustes ---------- */
 $('btnAjustes').onclick=()=>{
-  $('sEmpresa').value=db.settings.empresa||'';$('sDoc').value=db.settings.doc||'';
+  $('sEmpresa').value=db.settings.empresa||'';$('sDoc').value=db.settings.doc||'';$('sEmail').value=db.settings.email||'';
   setMoney($('sSaldo'),Number(db.settings.saldoInicial)||0);open('mAjustes');
 };
 $('sNeg').onclick=()=>{const el=$('sSaldo');el.dataset.neg=el.dataset.neg==='1'?'0':'1';el.dispatchEvent(new Event('input'))};
 $('sCancel').onclick=()=>close('mAjustes');
 $('fAjustes').onsubmit=ev=>{
   ev.preventDefault();
-  db.settings.empresa=$('sEmpresa').value.trim();db.settings.doc=$('sDoc').value.trim();
+  db.settings.empresa=$('sEmpresa').value.trim();db.settings.doc=$('sDoc').value.trim();db.settings.email=$('sEmail').value.trim();
   db.settings.saldoInicial=getMoney($('sSaldo'));save();close('mAjustes');render();toast('Ajustes salvos.');
 };
 $('sRestore').onclick=()=>$('sFile').click();
@@ -498,11 +528,45 @@ $('sFile').onchange=async()=>{
 /* ---------- exportar ---------- */
 $('btnExport').onclick=()=>{
   $('xMesT').textContent='Só '+MESES[cur.m-1]+' de '+cur.y;
-  $('xAnoT').textContent='Ano completo de '+cur.y;open('mExport');
+  $('xAnoT').textContent='Ano completo de '+cur.y;selX(xsel);open('mExport');
 };
 $('xCancel').onclick=()=>close('mExport');
-$('xMes').onclick=()=>exportar([cur.m],'Livro Caixa - '+cap(MESES[cur.m-1])+' '+cur.y,false);
-$('xAno').onclick=()=>exportar([1,2,3,4,5,6,7,8,9,10,11,12],'Livro Caixa '+cur.y+' - ano completo',true);
+let xsel='m';
+function selX(v){xsel=v;$('xMes').classList.toggle('sel',v==='m');$('xAno').classList.toggle('sel',v==='a')}
+$('xMes').onclick=()=>selX('m');$('xAno').onclick=()=>selX('a');
+function xOpts(){
+  return xsel==='a'?{meses:[1,2,3,4,5,6,7,8,9,10,11,12],nome:'Livro Caixa '+cur.y+' - ano completo',backup:true,per:'o ano de '+cur.y}
+    :{meses:[cur.m],nome:'Livro Caixa - '+cap(MESES[cur.m-1])+' '+cur.y,backup:false,per:MESES[cur.m-1]+' de '+cur.y};
+}
+$('xBaixar').onclick=async()=>{const o=xOpts();close('mExport');const blob=await gerar(o);if(blob){baixar(blob,o.nome);toast('Pronto! A planilha está na pasta Downloads.')}};
+const mobile=matchMedia('(pointer:coarse)').matches;
+$('xEmail').onclick=async()=>{
+  const o=xOpts();
+  // celular: compartilha com o arquivo já anexado
+  if(mobile&&navigator.canShare){
+    close('mExport');const blob=await gerar(o);if(!blob)return;
+    const file=new File([blob],o.nome+'.xlsx',{type:blob.type});
+    if(navigator.canShare({files:[file]})){
+      try{await navigator.share({files:[file],title:o.nome,text:'Segue o livro caixa de '+o.per+'.'});return}catch(e){if(e.name==='AbortError')return}
+    }
+    baixar(blob,o.nome);toast('Planilha baixada. Anexe no e-mail.');return;
+  }
+  close('mExport');
+  $('mTo').value=db.settings.email||'';$('mFile').textContent='“'+o.nome+'.xlsx”';
+  open('mMail');setTimeout(()=>{if(!$('mTo').value)$('mTo').focus()},50);
+};
+$('mCancel').onclick=()=>close('mMail');
+$('mGo').onclick=async()=>{
+  const o=xOpts(), to=$('mTo').value.trim();
+  if(to!==(db.settings.email||'')){db.settings.email=to;save()}
+  const nomeAss=db.settings.empresa?('\n\nAtenciosamente,\n'+db.settings.empresa):'';
+  const url='https://mail.google.com/mail/?view=cm&fs=1&to='+encodeURIComponent(to)+
+    '&su='+encodeURIComponent(o.nome)+'&body='+encodeURIComponent('Olá,\n\nSegue em anexo o livro caixa referente a '+o.per+'.'+nomeAss);
+  const w=window.open(url,'_blank'); // abre já, dentro do clique, para o navegador não bloquear
+  close('mMail');
+  const blob=await gerar(o);if(blob)baixar(blob,o.nome);
+  if(!w)location.href=url;
+};
 const xDate=iso=>{if(!iso)return null;const [y,m,d]=iso.split('-').map(Number);return new Date(Date.UTC(y,m-1,d))};
 
 const FMT_BRL='"R$" #,##0.00;[Red]-"R$" #,##0.00';
@@ -567,9 +631,14 @@ function buildSheet(wb,y,m){
   ws.getCell('B'+(r+1)).font={italic:true,size:9,color:{argb:'FF777777'}};
   return ws;
 }
-async function exportar(meses,nome,backup){
-  if(typeof ExcelJS==='undefined'){alert('Erro ao carregar o gerador de planilhas.');return}
-  close('mExport');toast('Gerando planilha...');
+function baixar(blob,nome){
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download=nome+'.xlsx';document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+async function gerar({meses,backup}){
+  if(typeof ExcelJS==='undefined'){alert('Erro ao carregar o gerador de planilhas.');return null}
+  toast('Gerando planilha...');
   try{
     const wb=new ExcelJS.Workbook();wb.creator='Livro Caixa';wb.created=new Date();
     meses.forEach(m=>buildSheet(wb,cur.y,m));
@@ -579,12 +648,9 @@ async function exportar(meses,nome,backup){
       for(let i=0,r=1;i<json.length;i+=30000,r++)ds.getCell('A'+r).value=json.slice(i,i+30000);
     }
     const buf=await wb.xlsx.writeBuffer();
-    const url=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
-    const a=document.createElement('a');a.href=url;a.download=nome+'.xlsx';document.body.appendChild(a);a.click();a.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),4000);
     if(backup){db.lastExport=Date.now();save();render()}
-    toast('Pronto! A planilha está na pasta Downloads.');
-  }catch(e){console.error(e);alert('Não foi possível gerar a planilha.')}
+    return new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  }catch(e){console.error(e);alert('Não foi possível gerar a planilha.');return null}
 }
 
 /* ---------- toast ---------- */
