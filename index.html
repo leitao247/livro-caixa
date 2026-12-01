@@ -78,7 +78,38 @@ summary{cursor:pointer;color:var(--brand);font-size:16px;padding:6px 0}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(120px);background:var(--ink);color:#fff;padding:14px 20px;border-radius:12px;transition:transform .25s;z-index:20;font-size:16px;max-width:90vw}
 .toast.show{transform:translateX(-50%) translateY(0)}
 .sep{height:1px;background:var(--line);margin:20px 0}
+.tabs{display:grid;grid-template-columns:1fr 1fr;background:#ebe7de;border-radius:14px;padding:4px;margin-bottom:14px}
+.tabs button{border:0;background:none;border-radius:11px;padding:12px;font-size:17px;font-weight:600;color:var(--muted)}
+.tabs button.on{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+.per{display:flex;gap:8px;margin-bottom:14px}
+.per button{flex:1;border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:11px;font-size:16px;color:var(--muted)}
+.per button.on{border-color:var(--brand);color:var(--brand);font-weight:600}
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin-bottom:18px}
+.yr{display:grid;grid-template-columns:44px 1fr 120px;gap:12px;align-items:center;padding:7px 4px;border-radius:10px;width:100%;border:0;background:none;text-align:left}
+.yr:hover{background:#faf9f6}
+.yr.off{opacity:.45}
+.yr .mn{font-weight:600;text-transform:capitalize;font-size:16px}
+.bars{display:flex;flex-direction:column;gap:3px}
+.bar{height:10px;border-radius:5px;min-width:2px}
+.bar[style="width:0%"]{min-width:0}
+.bar.in{background:var(--in)} .bar.out{background:var(--out)}
+.yr .sv{text-align:right;font-size:15px;font-weight:600;white-space:nowrap}
+.neg{color:var(--out)}
+.legend{display:flex;gap:16px;font-size:14px;color:var(--muted);margin:2px 0 10px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.search{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:13px 14px;background:#fff;font-size:17px;margin-bottom:10px}
+.found{font-size:15px;color:var(--muted);margin:-2px 0 10px}
+.x{display:grid;grid-template-columns:58px 1fr auto;gap:12px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);width:100%;text-align:left;background:none;border-left:0;border-right:0;border-top:0}
+.x:hover{background:#faf9f6}
+.x .d{color:var(--muted);font-size:15px}
+.x .r{text-align:right;white-space:nowrap}
+.x .r .v{font-weight:650} .x .r .v.in{color:var(--in)} .x .r .v.out{color:var(--out)}
+.x .r .sd{font-size:14px;color:var(--muted)}
+.x.edge{background:#f4f2ec;font-weight:600;cursor:default}
+.x.edge:hover{background:#f4f2ec}
+.mh{padding:10px 16px;background:#eef4f4;color:var(--brand);font-weight:600;font-size:15px;text-transform:capitalize;border-bottom:1px solid var(--line)}
 @media (max-width:620px){
+  .yr{grid-template-columns:38px 1fr 104px;gap:8px}
   .tiles{grid-template-columns:1fr 1fr}
   .actions{grid-template-columns:1fr}
   .big{padding:18px}
@@ -97,6 +128,8 @@ summary{cursor:pointer;color:var(--brand);font-size:16px;padding:6px 0}
 
   <div class="banner" id="banner"></div>
 
+  <div class="tabs"><button id="tabL" class="on">Lançamentos</button><button id="tabX">Extrato</button></div>
+
   <div class="month">
     <button id="prev" aria-label="Mês anterior">‹</button>
     <div class="name" id="monthName"></div>
@@ -107,9 +140,22 @@ summary{cursor:pointer;color:var(--brand);font-size:16px;padding:6px 0}
     <div class="tile"><div class="l">Saldo anterior</div><div class="v" id="tAnt"></div></div>
     <div class="tile in"><div class="l">Entradas</div><div class="v" id="tIn"></div></div>
     <div class="tile out"><div class="l">Saídas</div><div class="v" id="tOut"></div></div>
-    <div class="tile total"><div class="l">Saldo do mês</div><div class="v" id="tSaldo"></div></div>
+    <div class="tile total"><div class="l" id="tSaldoL">Saldo do mês</div><div class="v" id="tSaldo"></div></div>
   </div>
 
+  <div id="vX" hidden>
+    <div class="per"><button id="perM" class="on">Mês</button><button id="perA">Ano todo</button></div>
+    <div class="card" id="yearCard" hidden>
+      <h2 style="margin-bottom:4px">Resumo do ano</h2>
+      <div class="legend"><span><i style="background:var(--in)"></i>Entradas</span><span><i style="background:var(--out)"></i>Saídas</span><span>Saldo no fim do mês →</span></div>
+      <div id="yearRows"></div>
+    </div>
+    <input class="search" id="q" type="search" placeholder="🔍 Buscar por nome ou descrição (ex.: Valdete)">
+    <div class="found" id="found"></div>
+    <div class="list" id="xlist"></div>
+  </div>
+
+  <div id="vL">
   <div class="actions">
     <button class="big in" id="addIn"><span class="ic">+</span>Recebi dinheiro</button>
     <button class="big out" id="addOut"><span class="ic">−</span>Paguei uma conta</button>
@@ -117,6 +163,7 @@ summary{cursor:pointer;color:var(--brand);font-size:16px;padding:6px 0}
 
   <h2 id="listTitle">Lançamentos</h2>
   <div class="list" id="list"></div>
+  </div>
 
   <button class="export" id="btnExport">⬇ Baixar planilha para o contador</button>
 </div>
@@ -249,7 +296,7 @@ const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth
 
 let db=load();
 let cur=(()=>{const d=new Date();return {y:d.getFullYear(),m:d.getMonth()+1}})();
-let editing=null, tipo='in';
+let editing=null, tipo='in', view='l', per='m';
 
 function load(){
   try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.entries))return s}catch(e){}
@@ -263,8 +310,8 @@ if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catc
 const ym=(y,m)=>y+'-'+pad(m);
 const inMonth=(e,y,m)=>e.date.slice(0,7)===ym(y,m);
 const signed=e=>e.tipo==='in'?e.valor:-e.valor;
-function saldoAntes(y,m){
-  const lim=ym(y,m)+'-01';
+function saldoAntes(y,m){return saldoAte(ym(y,m)+'-01')}
+function saldoAte(lim){
   return db.entries.filter(e=>e.date<lim).reduce((a,e)=>a+signed(e),Number(db.settings.saldoInicial)||0);
 }
 function monthEntries(y,m){
@@ -275,8 +322,15 @@ function esc(s){return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt
 /* ---------- render ---------- */
 function render(){
   $('empresaSub').textContent=db.settings.empresa||'Toque em Ajustes para colocar seu nome';
-  $('monthName').textContent=cap(MESES[cur.m-1])+' de '+cur.y;
-  const ant=saldoAntes(cur.y,cur.m), list=monthEntries(cur.y,cur.m);
+  const ano=view==='x'&&per==='a';
+  $('monthName').textContent=ano?('Ano de '+cur.y):(cap(MESES[cur.m-1])+' de '+cur.y);
+  $('prev').setAttribute('aria-label',ano?'Ano anterior':'Mês anterior');$('next').setAttribute('aria-label',ano?'Próximo ano':'Próximo mês');
+  $('vL').hidden=view!=='l';$('vX').hidden=view!=='x';
+  $('tabL').classList.toggle('on',view==='l');$('tabX').classList.toggle('on',view==='x');
+  $('perM').classList.toggle('on',!ano);$('perA').classList.toggle('on',ano);
+  $('tSaldoL').textContent=ano?'Saldo do ano':'Saldo do mês';
+  const ant=ano?saldoAte(cur.y+'-01-01'):saldoAntes(cur.y,cur.m);
+  const list=ano?yearEntries(cur.y):monthEntries(cur.y,cur.m);
   const ent=list.filter(e=>e.tipo==='in').reduce((a,e)=>a+e.valor,0);
   const sai=list.filter(e=>e.tipo==='out').reduce((a,e)=>a+e.valor,0);
   $('tAnt').textContent=brl(ant);$('tIn').textContent=brl(ent);$('tOut').textContent=brl(sai);$('tSaldo').textContent=brl(ant+ent-sai);
@@ -289,6 +343,7 @@ function render(){
       '<div class="m"><div class="n">'+esc(e.nome||e.desc||(e.tipo==='in'?'Recebimento':'Pagamento'))+'</div><div class="s">'+esc(e.nome?e.desc:'')+'</div></div>'+
       '<div class="v '+e.tipo+'">'+(e.tipo==='in'?'+ ':'− ')+brl(e.valor)+'</div></button>';
   }).join('');
+  if(view==='x')renderExtrato(ano,ant,list);
   // sugestões
   const nomes=[...new Set(db.entries.map(e=>e.nome).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
   const descs=[...new Set(db.entries.map(e=>e.desc).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
@@ -300,8 +355,50 @@ function render(){
     b.innerHTML='💾 Lembrete: baixe a planilha do <b>ano completo</b> e guarde (ou envie ao contador). Ela também é sua cópia de segurança.';b.style.display='block';
   }else b.style.display='none';
 }
-$('prev').onclick=()=>{cur.m--;if(cur.m<1){cur.m=12;cur.y--}render()};
-$('next').onclick=()=>{cur.m++;if(cur.m>12){cur.m=1;cur.y++}render()};
+function step(d){if(view==='x'&&per==='a')cur.y+=d;else{cur.m+=d;if(cur.m<1){cur.m=12;cur.y--}if(cur.m>12){cur.m=1;cur.y++}}render()}
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('tabL').onclick=()=>{view='l';render()};$('tabX').onclick=()=>{view='x';render()};
+$('perM').onclick=()=>{per='m';render()};$('perA').onclick=()=>{per='a';render()};
+$('q').addEventListener('input',()=>render());
+const sortE=(a,b)=>a.date.localeCompare(b.date)||a.created-b.created;
+function yearEntries(y){return db.entries.filter(e=>e.date.slice(0,4)===String(y)).sort(sortE)}
+const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function renderExtrato(ano,ant,list){
+  // resumo do ano
+  $('yearCard').hidden=!ano;
+  if(ano){
+    let run=ant;const ms=[];
+    for(let m=1;m<=12;m++){const l=monthEntries(cur.y,m);const i=l.filter(e=>e.tipo==='in').reduce((a,e)=>a+e.valor,0),o=l.filter(e=>e.tipo==='out').reduce((a,e)=>a+e.valor,0);run+=i-o;ms.push({m,i,o,run,n:l.length})}
+    const mx=Math.max(1,...ms.map(x=>Math.max(x.i,x.o)));
+    $('yearRows').innerHTML=ms.map(x=>'<button class="yr'+(x.n?'':' off')+'" data-m="'+x.m+'" title="Ver extrato de '+MESES[x.m-1]+'"><span class="mn">'+MESES[x.m-1].slice(0,3)+'</span>'+
+      '<span class="bars"><span class="bar in" style="width:'+(x.i/mx*100)+'%"></span><span class="bar out" style="width:'+(x.o/mx*100)+'%"></span></span>'+
+      '<span class="sv'+(x.run<0?' neg':'')+'">'+(x.n?brl(x.run):'—')+'</span></button>').join('');
+  }
+  // extrato com saldo linha a linha
+  const q=norm($('q').value.trim());
+  let run=ant,lastM='',h='';
+  const rows=[];
+  list.forEach(e=>{run+=signed(e);rows.push({e,run})});
+  const shown=q?rows.filter(r=>norm(r.e.nome+' '+r.e.desc+' '+r.e.doc).includes(q)):rows;
+  const label=ano?'em '+cur.y:'em '+MESES[cur.m-1];
+  if(q){
+    const i=shown.filter(r=>r.e.tipo==='in').reduce((a,r)=>a+r.e.valor,0),o=shown.filter(r=>r.e.tipo==='out').reduce((a,r)=>a+r.e.valor,0);
+    $('found').innerHTML=shown.length+' lançamento(s) '+label+' · Entradas <b style="color:var(--in)">'+brl(i)+'</b> · Saídas <b style="color:var(--out)">'+brl(o)+'</b>';
+  }else $('found').textContent='';
+  if(!q)h+='<div class="x edge"><div class="d"></div><div>Saldo anterior</div><div class="r"><div class="v'+(ant<0?' neg':'')+'">'+brl(ant)+'</div></div></div>';
+  shown.forEach(({e,run})=>{
+    const [,mm,dd]=e.date.split('-');
+    if(ano&&mm!==lastM){lastM=mm;h+='<div class="mh">'+MESES[+mm-1]+'</div>'}
+    h+='<button class="x item2" data-id="'+e.id+'"><div class="d">'+dd+'/'+mm+'</div>'+
+      '<div class="m" style="min-width:0"><div class="n" style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(e.nome||e.desc||'—')+'</div><div class="s" style="color:var(--muted);font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(e.nome?e.desc:'')+'</div></div>'+
+      '<div class="r"><div class="v '+e.tipo+'">'+(e.tipo==='in'?'+ ':'− ')+brl(e.valor)+'</div><div class="sd'+(run<0?' neg':'')+'">saldo '+brl(run)+'</div></div></button>';
+  });
+  if(!shown.length)h+='<div class="empty">'+(q?'Nada encontrado para essa busca.':'Nenhum lançamento '+label+'.')+'</div>';
+  if(!q&&rows.length)h+='<div class="x edge"><div class="d"></div><div>Saldo final</div><div class="r"><div class="v'+(run<0?' neg':'')+'">'+brl(run)+'</div></div></div>';
+  $('xlist').innerHTML=h;
+}
+$('yearRows').onclick=ev=>{const b=ev.target.closest('.yr');if(!b)return;cur.m=+b.dataset.m;per='m';render();window.scrollTo({top:0,behavior:'smooth'})};
+$('xlist').onclick=ev=>{const b=ev.target.closest('.item2');if(!b)return;const e=db.entries.find(x=>x.id===b.dataset.id);if(e)openEntry(e.tipo,e)};
 
 /* ---------- dinheiro ---------- */
 function moneyInput(el){
@@ -365,7 +462,7 @@ $('fEntry').onsubmit=ev=>{
   else db.entries.push(Object.assign({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),created:Date.now()},data));
   save();close('mEntry');
   const [y,m]=data.date.split('-').map(Number);
-  if(y!==cur.y||m!==cur.m){cur={y,m};toast('Salvo em '+MESES[m-1]+' de '+y+'.')}else toast('Salvo!');
+  if(y!==cur.y||(m!==cur.m&&!(view==='x'&&per==='a'))){cur={y,m};toast('Salvo em '+MESES[m-1]+' de '+y+'.')}else toast('Salvo!');
   render();
 };
 $('eDel').onclick=()=>{
