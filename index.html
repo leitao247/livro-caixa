@@ -87,6 +87,7 @@ summary{cursor:pointer;color:var(--brand);font-size:16px;padding:6px 0}
 .lock .err{color:var(--out);font-size:15px;min-height:22px;margin-top:8px}
 .link{background:none;border:0;color:var(--muted);font-size:15px;text-decoration:underline;margin-top:14px;padding:6px}
 .hdr-btns{display:flex;gap:8px}
+.ver{text-align:center;color:var(--muted);font-size:13px;margin-top:22px}
 body.locked .wrap{visibility:hidden}
 .lock[hidden],[hidden]{display:none!important}
 .choice b{display:block;font-size:18px}
@@ -195,6 +196,7 @@ body.locked .wrap{visibility:hidden}
   </div>
 
   <button class="export" id="btnExport">📤 Planilha para o contador (baixar ou enviar)</button>
+  <div class="ver" id="ver"></div>
 </div>
 
 <!-- Lançamento -->
@@ -246,6 +248,19 @@ body.locked .wrap{visibility:hidden}
   </div>
 </div>
 
+<!-- Importar -->
+<div class="back" id="mImport">
+  <div class="sheet">
+    <h3>Importar planilha</h3>
+    <div id="iResumo"></div>
+    <div class="btns" style="flex-direction:column">
+      <button class="primary" id="iSub">Substituir tudo pelos dados da planilha</button>
+      <button class="secondary" id="iAdd">Adicionar aos lançamentos atuais</button>
+      <button class="secondary" id="iCancel" style="background:none">Cancelar</button>
+    </div>
+  </div>
+</div>
+
 <!-- E-mail -->
 <div class="back" id="mMail">
   <div class="sheet">
@@ -281,9 +296,9 @@ body.locked .wrap{visibility:hidden}
     <div class="row2" style="margin-top:8px"><button type="button" class="secondary" id="sNeg" style="border:0;border-radius:12px;padding:10px">± Trocar sinal</button><div></div></div>
     <div class="btns"><button type="button" class="secondary" id="sCancel">Cancelar</button><button type="submit" class="primary">Salvar</button></div>
     <div class="sep"></div>
-    <label>Recuperar dados</label>
-    <div class="hint" style="margin-bottom:10px">Use se trocar de computador ou se os lançamentos sumirem. Escolha a planilha do <b>ano completo</b> baixada por este sistema.</div>
-    <button type="button" class="choice" id="sRestore"><b>Recuperar de uma planilha</b><span>Substitui os dados atuais pelos da planilha</span></button>
+    <label>Importar planilha (.xlsx)</label>
+    <div class="hint" style="margin-bottom:10px">Aceita a planilha do <b>ano completo</b> baixada por aqui (recupera tudo) ou uma planilha de livro caixa feita no Excel. Só arquivos <b>.xlsx</b>.</div>
+    <button type="button" class="choice" id="sRestore"><b>Importar planilha .xlsx</b><span>Você escolhe se substitui ou adiciona aos lançamentos</span></button>
     <input type="file" id="sFile" accept=".xlsx" hidden>
     <div class="sep"></div>
     <label>Senha de entrada</label>
@@ -345,6 +360,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 <script>
 (function(){
 'use strict';
+const VERSAO='1.4', VERSAO_DATA='02/12/2026';
 const KEY='livrocaixa.v1';
 const MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const $=id=>document.getElementById(id);
@@ -380,6 +396,7 @@ function esc(s){return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt
 
 /* ---------- render ---------- */
 function render(){
+  $('ver').textContent='Livro Caixa · versão '+VERSAO+' ('+VERSAO_DATA+')';
   $('empresaSub').textContent=db.settings.empresa||'Toque em Ajustes para colocar seu nome';
   const ano=view==='x'&&per==='a';
   $('monthName').textContent=ano?('Ano de '+cur.y):(cap(MESES[cur.m-1])+' de '+cur.y);
@@ -542,17 +559,126 @@ $('fAjustes').onsubmit=ev=>{
   db.settings.saldoInicial=getMoney($('sSaldo'));save();close('mAjustes');render();toast('Ajustes salvos.');
 };
 $('sRestore').onclick=()=>$('sFile').click();
+/* ---------- importar .xlsx ---------- */
+let imp=null;
 $('sFile').onchange=async()=>{
   const f=$('sFile').files[0];$('sFile').value='';if(!f)return;
+  if(!/\.xlsx$/i.test(f.name)){
+    alert('O arquivo precisa ser uma planilha .xlsx.\n\nSe for .xls ou .csv: abra no Excel, clique em Arquivo → Salvar como → “Pasta de Trabalho do Excel (.xlsx)” e importe de novo.');return;
+  }
+  let wb;
+  try{wb=new ExcelJS.Workbook();await wb.xlsx.load(await f.arrayBuffer())}
+  catch(e){alert('Não foi possível ler este arquivo. Confira se é uma planilha .xlsx do Excel.');return}
   try{
-    const wb=new ExcelJS.Workbook();await wb.xlsx.load(await f.arrayBuffer());
-    const ws=wb.getWorksheet('_dados');if(!ws)throw new Error('sem dados');
-    let txt='';ws.eachRow(r=>{txt+=String(r.getCell(1).value||'')});
-    const d=JSON.parse(txt);if(!Array.isArray(d.entries))throw new Error('inválido');
-    if(!confirm('Encontrados '+d.entries.length+' lançamentos nesta planilha.\nSubstituir os dados atuais por eles?'))return;
-    db={settings:d.settings||db.settings,entries:d.entries,lastExport:Date.now()};save();close('mAjustes');render();toast('Dados recuperados!');
-  }catch(e){alert('Esta planilha não tem dados do sistema.\nUse a planilha do “ano completo” baixada por aqui.')}
+    const ds=wb.getWorksheet('_dados');
+    if(ds){
+      let txt='';ds.eachRow(r=>{txt+=String(r.getCell(1).value||'')});
+      const d=JSON.parse(txt);if(!Array.isArray(d.entries))throw 0;
+      imp={entries:d.entries,settings:d.settings,avisos:[],origem:'sistema'};
+    }else{
+      imp=lerLivroCaixa(wb);imp.origem='excel';
+    }
+  }catch(e){console.error(e);imp=null}
+  if(!imp||!imp.entries.length){alert('Não encontrei lançamentos nesta planilha.\n\nEla precisa ter o cabeçalho “DATA DA OPERAÇÃO” e os valores na coluna de valores, como o livro caixa.');return}
+  const meses=[...new Set(imp.entries.map(e=>e.date.slice(0,7)))].sort();
+  const nm=k=>{const [y,m]=k.split('-');return MESES[+m-1].slice(0,3)+'/'+y.slice(2)};
+  const ent=imp.entries.filter(e=>e.tipo==='in').reduce((a,e)=>a+e.valor,0),sai=imp.entries.filter(e=>e.tipo==='out').reduce((a,e)=>a+e.valor,0);
+  $('iResumo').innerHTML='<p style="margin:0 0 8px">Encontrei <b>'+imp.entries.length+' lançamentos</b> de '+nm(meses[0])+(meses.length>1?' a '+nm(meses[meses.length-1]):'')+'.</p>'+
+    '<p style="margin:0 0 8px;font-size:16px">Entradas <b style="color:var(--in)">'+brl(ent)+'</b> · Saídas <b style="color:var(--out)">'+brl(sai)+'</b></p>'+
+    (imp.porDesc?'<p class="hint" style="margin:0 0 6px">Planilha do Excel: recebimentos são reconhecidos pela descrição (ex.: “receb. serviço”). Confira no Extrato depois de importar.</p>':'')+
+    (imp.avisos.length?'<details><summary>'+imp.avisos.length+' observação(ões)</summary><ul style="font-size:14px;color:var(--muted);padding-left:18px">'+imp.avisos.map(a=>'<li>'+esc(a)+'</li>').join('')+'</ul></details>':'')+
+    (db.entries.length?'<p class="hint">Você tem hoje '+db.entries.length+' lançamentos neste computador.</p>':'');
+  $('iAdd').hidden=!db.entries.length;
+  close('mAjustes');open('mImport');
 };
+$('iCancel').onclick=()=>{imp=null;close('mImport')};
+$('iSub').onclick=()=>{
+  if(db.entries.length&&!confirm('Os '+db.entries.length+' lançamentos atuais serão substituídos. Continuar?'))return;
+  db={settings:Object.assign({},db.settings,imp.origem==='sistema'?imp.settings:{}),entries:imp.entries,lastExport:imp.origem==='sistema'?Date.now():db.lastExport};
+  fimImport('Planilha importada!');
+};
+$('iAdd').onclick=()=>{
+  const chave=e=>[e.date,e.tipo,e.valor,norm(e.nome)].join('|');
+  const ja=new Set(db.entries.map(chave));let n=0,rep=0;
+  imp.entries.forEach((e,i)=>{if(ja.has(chave(e))){rep++;return}db.entries.push(Object.assign({},e,{id:Date.now().toString(36)+'i'+i,created:Date.now()+i}));n++});
+  fimImport(n+' lançamento(s) adicionados'+(rep?' ('+rep+' repetidos ignorados)':'')+'.');
+};
+function fimImport(msg){
+  save();close('mImport');imp=null;
+  const ult=db.entries.map(e=>e.date).sort().pop();if(ult){const [y,m]=ult.split('-').map(Number);cur={y,m}}
+  render();toast(msg);
+}
+function cellVal(c){
+  let v=c.value;
+  if(v&&typeof v==='object'&&!(v instanceof Date)){
+    if(v.richText)return v.richText.map(t=>t.text).join('');
+    if('result' in v&&v.result!==undefined&&!(typeof v.result==='object'&&v.result&&v.result.error))return v.result;
+    if(v.formula||v.sharedFormula)return {formula:v.formula||''};
+    if(v.text)return v.text;
+    return null;
+  }
+  return v;
+}
+function isoData(v){
+  if(v instanceof Date&&!isNaN(v))return v.getUTCFullYear()+'-'+pad(v.getUTCMonth()+1)+'-'+pad(v.getUTCDate());
+  if(typeof v==='number'&&v>20000&&v<80000){const d=new Date(Math.round((v-25569)*864e5));return isoData(d)}
+  if(typeof v!=='string')return null;
+  const m=v.trim().match(/^(\d{1,2})[.,\/-](\d{1,2})[.,\/-](\d{2,4})$/);if(!m)return null;
+  let [,d,mo,y]=m.map(Number);if(y<100)y+=2000;
+  const dt=new Date(Date.UTC(y,mo-1,d));
+  return dt.getUTCMonth()===mo-1&&dt.getUTCDate()===d?isoData(dt):null;
+}
+function lerLivroCaixa(wb){
+  const porMes={},avisos=[];let porDesc=false;
+  wb.worksheets.forEach(ws=>{
+    if(ws.state!=='visible')return;
+    // acha o cabeçalho
+    let hr=0,colV=8,sistema=false;
+    for(let r=1;r<=12&&!hr;r++)for(let c=1;c<=4;c++){
+      const t=String(cellVal(ws.getCell(r,c))||'').toUpperCase();
+      if(t.includes('DATA DA OPERA')){hr=r;break}
+    }
+    if(!hr)return;
+    for(let r=hr;r<=hr+1;r++)for(let c=6;c<=10;c++){if(String(cellVal(ws.getCell(r,c))||'').toUpperCase().trim()==='VALOR'){colV=c;sistema=true}}
+    // mês da aba: nome "MM.AA"; se o cabeçalho tiver outra data do mesmo ano, vale a do cabeçalho
+    let y=null,mo=null;const nm=ws.name.trim().match(/^(\d{1,2})[.\-\/ ](\d{2,4})$/);
+    if(nm){mo=+nm[1];y=+nm[2];if(y<100)y+=2000}
+    for(let c=6;c<=8;c++){const v=cellVal(ws.getCell(hr,c));if(v instanceof Date&&y&&v.getUTCFullYear()===y&&v.getUTCMonth()+1!==mo){mo=v.getUTCMonth()+1}}
+    const lin=[];let r0=hr+1;
+    for(let r=hr+1;r<=ws.rowCount;r++){
+      const b=cellVal(ws.getCell(r,2));const bt=typeof b==='string'?b.trim().toUpperCase():'';
+      if(bt.startsWith('SALDO ANTERIOR')){r0=r+1;continue}
+      if(bt.startsWith('SALDO FINAL'))break;
+      if(r<r0)continue;
+      const g=k=>cellVal(ws.getCell(r,k));
+      const nome=String(g(4)||'').trim(),desc=String(g(5)||'').trim();
+      if(!nome&&!desc)continue;
+      if(['VENCIMENTO','PAGAMENTO','SALDO','VALOR'].includes(String(g(6)||'').toUpperCase().trim()))continue;
+      let v=g(colV);
+      if(v&&typeof v==='object'&&'formula' in v){const m=String(v.formula).replace(/^=/,'').match(/^[A-Z]+\d+-(\d+(?:[.,]\d+)?)$/);v=m?-parseFloat(m[1].replace(',','.')):null}
+      if(typeof v==='string'){const t=v.replace(/[R$\s]/g,'');v=/,/.test(t)?parseFloat(t.replace(/\./g,'').replace(',','.')):parseFloat(t)}
+      if(typeof v!=='number'||!isFinite(v)||v===0){avisos.push(ws.name+' linha '+r+': sem valor, não importado ('+(nome||desc)+')');continue}
+      const op=isoData(g(2)),ve=isoData(g(6)),pa=isoData(g(7));
+      const pref=y&&mo?y+'-'+pad(mo):null;
+      let date=pref?[op,pa,ve].find(x=>x&&x.startsWith(pref)):(op||pa||ve);
+      if(!date){
+        if(pref){date=pref+'-01';avisos.push(ws.name+' linha '+r+': sem data do mês, ficou em 01/'+pad(mo)+' ('+(nome||desc)+')')}
+        else{avisos.push(ws.name+' linha '+r+': sem data, não importado ('+(nome||desc)+')');continue}
+      }else if(date!==op)avisos.push(ws.name+' linha '+r+': data da operação de outro mês, usei '+date.split('-').reverse().join('/')+' ('+(nome||desc)+')');
+      let entrada;
+      if(sistema)entrada=v>0;
+      else{porDesc=true;entrada=(/receb/i.test(desc)&&!/recebida/i.test(desc))||/^pac\.?\s/i.test(nome)}
+      lin.push({tipo:entrada?'in':'out',valor:Math.round(Math.abs(v)*100)/100,date,nome,desc,venc:ve||'',pag:pa||'',doc:g(3)!=null?String(g(3)).trim():''});
+    }
+    const k=pref0(y,mo,ws.name);
+    if(porMes[k]&&lin.length)avisos.push('Aba '+ws.name+' repete o mês de outra aba; usei a última.');
+    if(lin.length||!porMes[k])porMes[k]=lin;
+  });
+  const entries=[];let n=0;
+  Object.values(porMes).forEach(l=>l.forEach(e=>{n++;entries.push(Object.assign({id:'x'+Date.now().toString(36)+n,created:Date.now()+n},e))}));
+  return {entries,avisos,porDesc};
+}
+const pref0=(y,mo,nome)=>y&&mo?y+'-'+pad(mo):'aba:'+nome;
 
 /* ---------- exportar ---------- */
 $('btnExport').onclick=()=>{
@@ -656,7 +782,7 @@ function buildSheet(wb,y,m){
   r++;
   ws.getCell('B'+r).value='* Pagamentos aparecem com valor negativo (-) e recebimentos com valor positivo (+).';
   ws.getCell('B'+r).font={italic:true,size:9,color:{argb:'FF777777'}};
-  ws.getCell('B'+(r+1)).value='Gerado em '+new Date().toLocaleString('pt-BR');
+  ws.getCell('B'+(r+1)).value='Gerado em '+new Date().toLocaleString('pt-BR')+' · Livro Caixa versão '+VERSAO;
   ws.getCell('B'+(r+1)).font={italic:true,size:9,color:{argb:'FF777777'}};
   return ws;
 }
