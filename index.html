@@ -360,7 +360,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 <script>
 (function(){
 'use strict';
-const VERSAO='1.4', VERSAO_DATA='02/12/2026';
+const VERSAO='1.5', VERSAO_DATA='02/12/2026';
 const KEY='livrocaixa.v1';
 const MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const $=id=>document.getElementById(id);
@@ -881,8 +881,6 @@ const _render=render;render=function(){_render();senhaUI()};
 (function start(){
   let ok=false;try{ok=sessionStorage.getItem(SKEY)==='1'}catch(e){}
   if(getAuth()&&!ok)return showLock('login');
-  let skip=false;try{skip=localStorage.getItem('livrocaixa.semsenha')==='1'}catch(e){}
-  if(!getAuth()&&!skip)return showLock('create');
   unlock();
 })();
 })();
